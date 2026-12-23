@@ -1,3 +1,24 @@
+# 1 Cây vs 1000 Zombie — Đạn Cấp Số Nhân
+
+Fork của [yangyunhe369/h5-game-plantsVSzombies](https://github.com/yangyunhe369/h5-game-plantsVSzombies)
+(MIT, vanilla JavaScript + Canvas), sửa thành một mode riêng:
+
+- Đúng **1 cây peashooter** trồng sẵn ở lane giữa, không trồng thêm, không xe cắt cỏ.
+- Mỗi 2,5 giây cây bắn một loạt đạn **gấp đôi loạt trước**: 1, 2, 4, 8, ... tối đa 1024 viên.
+  Đạn homing tự đuổi zombie gần nhà nhất ở cả 5 lane.
+  Đạn thật hiển thị tối đa 320 viên, phần vượt chuyển thành sát thương để giữ FPS.
+- Tổng cộng **1000 zombie**, ra dần 3 con mỗi 0,25 giây, tối đa 200 con sống cùng lúc
+  (sinh dần lúc chơi thay vì tạo sẵn 1000 con; frame ảnh dùng chung theo đường dẫn).
+- Hạ đủ 1000 con là thắng; một con sống vào tới nhà là thua.
+
+Chạy thử: mở thư mục này bằng một static server, ví dụ `python3 -m http.server 8000`
+rồi vào `http://localhost:8000`. (Mở trực tiếp bằng `file://` có thể bị chặn tải ảnh.)
+
+Muốn tạo mode khác: sửa các hằng số `MODE_*` ở đầu `js/main.js`
+(tổng zombie, nhịp sinh, nhịp bắn, trần loạt đạn, sát thương...).
+
+---
+
 ## h5小游戏—植物大战僵尸v1.18
 
 本项目是利用原生js实现的h5小游戏，在实现时使用了大量es6语法，对于es6语法不太熟悉的小伙伴可以先查阅相关资料了解一下

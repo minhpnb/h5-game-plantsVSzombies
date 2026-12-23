@@ -3,37 +3,43 @@
 <head>
   <meta charset="UTF-8">
   <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport" />
-  <title>植物大战僵尸v1.2</title>
+  <title>1 Cây vs 1000 Zombie — Đạn Cấp Số Nhân</title>
   <link rel="stylesheet" href="css/common.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div id="js-startGame-btn" class="startGame-btn">点击开始游戏</div>
+<div id="js-startGame-btn" class="startGame-btn">Bắt đầu: 1 cây vs 1000 zombie</div>
 <div id="js-intro-game" class="intro-game">
-  欢迎来到 David Yang 的 JavaScript 版植物大战僵尸<br>
-  个人博客：<a href="http://www.yangyunhe.me" target="_blank">http://www.yangyunhe.me</a><br>
-  程序开发的目的是为了学习，所有版权归 David Yang 所有
+  Mode fork từ bản Plants vs Zombies JavaScript của David Yang
+  (<a href="https://github.com/yangyunhe369/h5-game-plantsVSzombies" target="_blank">yangyunhe369/h5-game-plantsVSzombies</a>, MIT).<br>
+  Chỉ có <b>1 cây</b> ở lane giữa. Mỗi loạt đạn gấp đôi loạt trước:
+  1, 2, 4, 8, ... 1024 viên, đạn tự đuổi zombie ở cả 5 lane.
+  Hạ đủ <b>1000 zombie</b> để thắng; để 1 con vào nhà là thua.
 </div>
-<div id="js-log-btn" class="check-log-btn change-log-btn">点击查看更新日志</div>
+<div id="mode-hud">Zombie đã ra: 0/1000 · Đã hạ: 0 · Trên sân: 0 · Loạt đạn tiếp theo: 1 viên</div>
+<div id="js-log-btn" class="check-log-btn change-log-btn">Luật chơi</div>
 <!-- 游戏主场景 -->
 <div class="content-box">
   <canvas id="canvas" width="1400" height="600"></canvas>
 </div>
 <!-- 更新日志 -->
 <div class="update-log" style="display: none;">
-  <div class="title">更新日志</div>
+  <div class="title">Luật chơi — 1 cây vs 1000 zombie</div>
   <dl>
-    <dt>2017.11.27</dt>
-    <dd>添加植物-向日葵，可自动生成阳光</dd>
-    <dt>2017.11.28</dt>
-    <dd>添加植物-坚果墙，修复添加新植物使同行处于攻击状态的僵尸攻击判定失效bug</dd>
-    <dd>添加植物-樱桃炸弹</dd>
-    <dt>2017.11.29</dt>
-    <dd>添加小铲车，可一次性清除整行僵尸，调整植物冷却时间</dd>
-    <dt>2018.2.6</dt>
-    <dd>添加植物-食人花</dd>
+    <dt>Đội hình</dt>
+    <dd>Đúng 1 cây peashooter trồng sẵn ở lane giữa, không trồng thêm, không xe cắt cỏ.</dd>
+    <dt>Đạn cấp số nhân</dt>
+    <dd>Mỗi 2,5 giây cây bắn một loạt: 1, 2, 4, 8, ... tối đa 1024 viên.
+    Đạn tự đuổi theo zombie gần nhà nhất ở cả 5 lane.
+    Đạn thật hiển thị tối đa 320 viên, phần vượt chuyển thành sát thương để giữ FPS.</dd>
+    <dt>Zombie</dt>
+    <dd>Tổng cộng 1000 con, ra dần 3 con mỗi 0,25 giây, tối đa 200 con sống cùng lúc trên sân.</dd>
+    <dt>Thắng / thua</dt>
+    <dd>Hạ đủ 1000 con là thắng. Một con sống vào tới nhà là thua.</dd>
+    <dt>Chỉnh mode</dt>
+    <dd>Sửa các hằng số MODE_* ở đầu js/main.js để tạo mode khác.</dd>
   </dl>
-  <input class="close-log-btn change-log-btn" type="button" value="关闭"></input>
+  <input class="close-log-btn change-log-btn" type="button" value="Đóng"></input>
 </div>
 <!-- 卡片列表 -->
 <ul class="cards-list">
@@ -89,8 +95,8 @@
 </ul>
 <!-- 游戏控制按键 -->
 <div class="menu-box">
-  <div id="pauseGame" class="contro-btn">暂停</div>
-  <div id="restartGame" class="contro-btn">开始游戏</div>
+  <div id="pauseGame" class="contro-btn">Tạm dừng</div>
+  <div id="restartGame" class="contro-btn">Tiếp tục / Chơi lại</div>
 </div>
 <!-- 系统自动生成阳光 -->
 <img class="sun-img systemSun" src="images/sun.gif" alt="">
