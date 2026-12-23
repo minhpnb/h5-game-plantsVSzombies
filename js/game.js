@@ -52,8 +52,8 @@ class Game {
         img = imageFromPath(allImg.bg)              // 背景图片对象
     // 绘制背景
     cxt.drawImage(img, 0, 0)
-    // 绘制阳光数量框
-    sunnum.draw(cxt)
+    // Mode 1 cây vs 1000 zombie: HUD riêng thay cho bộ đếm nắng
+    window._main.updateHud()
   }
   // 绘制小汽车
   drawCars () {
@@ -82,11 +82,10 @@ class Game {
   drawPlantWon () {
     let g = this,
         cxt = g.context, 
-        text = '恭喜玩家获得胜利！'          // 胜利文案
-    // 绘制胜利动画
+        text = 'Thắng! 1 cây hạ đủ 1000 zombie!'
     cxt.fillStyle = 'red'
-    cxt.font = '48px Microsoft YaHei'
-    cxt.fillText(text, 354, 300)
+    cxt.font = '40px Microsoft YaHei'
+    cxt.fillText(text, 190, 300)
   }
   // 绘制僵尸胜利动画
   drawZombieWon () {
@@ -131,17 +130,15 @@ class Game {
   // 绘制所有子弹的函数
   drawBullets (plants) {
     let g = this,
-        context = g.context,
-        canvas_w = g.canvas.width - 440
+        context = g.context
     for (let item of plants) {
-      item.bullets.forEach(function (bullet, idx, arr) {
-        // 绘制子弹
+      for (let idx = item.bullets.length - 1; idx >= 0; idx--) {
+        let bullet = item.bullets[idx]
         bullet.draw(g, context)
-        // 移除超出射程的子弹
-        if (bullet.x >= canvas_w) {
-          arr.splice(idx, 1)
+        if (bullet.x > 1150 || bullet.y < -80 || bullet.y > 680 || bullet.age > 360) {
+          item.bullets.splice(idx, 1)
         }
-      })
+      }
     }
   }
   // 绘制角色血量
@@ -169,7 +166,7 @@ class Game {
       plant.update(g)
     })
     zombies.forEach(function (zombie, idx) {
-      if (zombie.x < 50) { // 僵尸到达房屋，获得胜利
+      if (zombie.x < 50 && zombie.life > 0) { // zombie sống vào tới nhà thì thua
         g.state = g.state_ZOMBIEWON
       }
       // 判断是否进入攻击状态
@@ -181,38 +178,20 @@ class Game {
   // 绘制角色
   drawImage (plants, zombies) {
     let g = this,
-        cxt = g.context,
-        delPlantsArr = []             // 被删除植物元素集合
-    plants.forEach(function (plant, idx, arr) {
-      if (plant.isDel) { // 移除死亡对象
-        delPlantsArr.push(plant)
-        arr.splice(idx, 1)
-      } else { // 绘制未死亡角色
-        plant.draw(cxt)
-        // g.drawBlood(plant)
-      }
-    })
-    zombies.forEach(function (zombie, idx) {
-      if (zombie.isDel) { // 移除死亡对象
-        zombies.splice(idx, 1)
-        // 当僵尸被消灭完，玩家获得胜利
-        if (zombies.length === 0) {
-          g.state = g.state_PLANTWON
-        }
-      } else { // 绘制未死亡角色
-        zombie.draw(cxt)
-        // g.drawBlood(zombie)
-      }
-      // 使僵尸在植物死亡后可正确移动
-      for (let plant of delPlantsArr) {
-        if (zombie.attackPlantID === plant.id) {
-          zombie.canMove = true
-          if (zombie.life > 2) {
-            zombie.changeAnimation('run')
-          }
-        }
-      }
-    })
+        cxt = g.context
+    for (let idx = plants.length - 1; idx >= 0; idx--) {
+      if (plants[idx].isDel) plants.splice(idx, 1)
+      else plants[idx].draw(cxt)
+    }
+    for (let idx = zombies.length - 1; idx >= 0; idx--) {
+      let zombie = zombies[idx]
+      if (zombie.isDel) zombies.splice(idx, 1)
+      else zombie.draw(cxt)
+    }
+    // Chỉ thắng khi đã sinh đủ 1000 con và sân sạch zombie
+    if (window._main.modeSpawned >= MODE_TOTAL_ZOMBIES && zombies.length === 0) {
+      g.state = g.state_PLANTWON
+    }
   }
   // 检测当前鼠标移动坐标，并处理相关事件
   getMousePos () {
@@ -428,8 +407,7 @@ class Game {
         _main.clearTiemr()
         _main.setTimer()
       }, 2500)
-      // 显示卡片列表信息
-      document.getElementsByClassName('cards-list')[0].className += ' show'
+      // Mode này không có thẻ cây (chỉ 1 cây trồng sẵn)
       // 显示控制按钮菜单
       document.getElementsByClassName('menu-box')[0].className += ' show'
       // 隐藏开始游戏按钮，游戏介绍，查看更新日志按钮
@@ -440,9 +418,8 @@ class Game {
     // 植物卡片点击事件
     document.querySelectorAll('.cards-item').forEach(function (card, idx) {
       card.onclick = function () {
-        let plant = null,                                 // 鼠标放置植物对象
-            cards = _main.cards
-        // 当卡片可点击时
+        let cards = _main.cards
+        if (!cards[idx]) return
         if (cards[idx].canClick) {
           // 设置当前随鼠标移动植物类别
           g.cardSection = this.dataset.section
@@ -458,6 +435,7 @@ class Game {
     })
     // 鼠标点击画布事件
     document.getElementById('canvas').onclick = function (event) {
+      return // mode 1 cây: không trồng thêm cây
       let plant = null,                                 // 鼠标放置植物对象
           cards = _main.cards,
           x = g.mouseX,
@@ -510,23 +488,16 @@ class Game {
     }
     // 暂停按钮事件
     document.getElementById('pauseGame').onclick = function (event) {
-      g.state = g.state_STOP
+      if (g.state === g.state_RUNNING) g.state = g.state_STOP
     }
     // 重启游戏按钮事件
     document.getElementById('restartGame').onclick = function (event) {
-      if (g.state === g.state_LOADING) { // 加载动画
-        g.state = g.state_START
-      } else {
+      if (g.state === g.state_PLANTWON || g.state === g.state_ZOMBIEWON) {
+        location.reload()   // chơi lại từ đầu
+      } else if (g.state === g.state_STOP) {
         g.state = g.state_RUNNING
-        // 开启向日葵的阳光生成定时器
-        for (let plant of _main.plants) {
-          if (plant.section === 'sunflower') {
-            plant.setSunTimer()
-          }
-        }
+        _main.setTimer()    // tiếp tục (setTimer tự clear timer cũ)
       }
-      // 设置全局生成阳光、僵尸定时器
-      _main.setTimer()
     }
   }
 }

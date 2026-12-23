@@ -3,10 +3,13 @@
 */
 // 封装打印日志方法
 const log = console.log.bind(console)
-// 生成图片对象方法
+// 生成图片对象方法（按路径缓存：1000 zombie dùng chung frame, không decode lại mỗi con）
+const __imageCache = {}
 const imageFromPath = function (src) {
+  if (__imageCache[src]) return __imageCache[src]
   let img = new Image()
   img.src = './images/' + src
+  __imageCache[src] = img
   return img
 }
 // 原生动画参数

@@ -171,48 +171,49 @@ class Car{
  * 子弹类
  */
 class Bullet{
-  constructor (plant) {
+  constructor (plant, target, damage) {
     let b = {
-      img: imageFromPath(allImg.bullet),          // 生成子弹普通形态图片对象
+      img: imageFromPath(allImg.bullet),
       w: 56,
       h: 34,
-      x: 0,
-      y: 0,
+      x: plant.x + 55,
+      y: plant.y + 18 + (Math.random() * 24 - 12),
+      vx: 7,
+      vy: Math.random() * 4 - 2,
+      speed: 7,                 // px/frame (~420px/s ở 60fps)
+      target: target || null,   // zombie đích (đạn homing, phủ cả 5 lane)
+      damage: damage || 5,
+      age: 0,
     }
     Object.assign(this, b)
   }
-  // 创建，并初始化当前对象
-  static new (plant) {
-    let b = new this(plant)
-    // 定义子弹的坐标值
-    switch (plant.section) {
-      case 'peashooter':
-        b.x = plant.x + 30
-        b.y = plant.y
-        break
-      case 'repeater':
-        b.x = plant.x + 30
-        b.y = plant.y
-        break
-      case 'gatlingpea':
-        b.x = plant.x + 30
-        b.y = plant.y + 10
-        break
-    }
-    return b
+  static new (plant, target, damage) {
+    return new this(plant, target, damage)
   }
-  // 绘制方法
   draw (game, cxt) {
-    let self = this
-    // 移动子弹
-    self.step(game)
-    // 绘制子弹
-    cxt.drawImage(self.img, self.x, self.y)
+    this.step(game)
+    cxt.drawImage(this.img, this.x, this.y)
   }
-  // 移动方法
   step (game) {
-    // 只有在游戏运行状态子弹才能移动
-    game.state === game.state_RUNNING ? this.x += 4 : this.x = this.x
+    if (game.state !== game.state_RUNNING) return
+    let self = this
+    self.age++
+    let t = self.target
+    if (t && t.life > 0 && !t.isDel) {
+      // Lái dần về tâm zombie đích
+      let dx = (t.x + 45) - self.x,
+          dy = (t.y + 45) - self.y,
+          dist = Math.hypot(dx, dy) || 1,
+          dvx = dx / dist * self.speed,
+          dvy = dy / dist * self.speed
+      self.vx += (dvx - self.vx) * 0.22
+      self.vy += (dvy - self.vy) * 0.22
+      let v = Math.hypot(self.vx, self.vy) || 1
+      self.vx = self.vx / v * self.speed
+      self.vy = self.vy / v * self.speed
+    }
+    self.x += self.vx
+    self.y += self.vy
   }
 }
 /**
@@ -507,8 +508,8 @@ class Plant extends Role{
       if (self[stateName].imgIdx === animateLen - 1) {
         if (stateName === 'attack' && !self.isDel) {
           // 未死亡，且为可发射子弹植物时
-          if (self.canShoot) {
-            // 发射子弹
+          if (self.canShoot && !self.isExponentialPlant) {
+            // 发射子弹（mode cấp số nhân bắn theo loạt ở Main.fireVolley）
             self.shoot()
             // 双发射手额外发射子弹
             self.section === 'repeater' && setTimeout(()=> {self.shoot()}, 250)
@@ -537,6 +538,35 @@ class Plant extends Role{
   // 检测植物是否可攻击僵尸方法
   canAttack () {
     let self = this
+    if (self.isExponentialPlant) {
+      let main = window._main,
+          anyAlive = main.zombies.some(z => z.life > 0 && !z.isDel)
+      self.changeAnimation(anyAlive ? 'attack' : 'idle')
+      for (let j = self.bullets.length - 1; j >= 0; j--) {
+        let bullet = self.bullets[j],
+            t = bullet.target
+        if (bullet.age > 360 || bullet.x > 1150 || bullet.y < -80 || bullet.y > 680) {
+          self.bullets.splice(j, 1)
+          continue
+        }
+        if (!t || t.life <= 0 || t.isDel) continue
+        if (Math.hypot((t.x + 45) - bullet.x, (t.y + 45) - bullet.y) < 36) {
+          self.bullets.splice(j, 1)
+          t.life -= bullet.damage
+          t.isHurt = true
+          t.hurtUntil = Date.now() + 120
+          if (t.life <= 0) {
+            t.life = 0
+            t.canMove = false
+            if (!t.counted) { t.counted = true; main.modeKills++ }
+            t.changeAnimation('die')
+          } else if (t.life <= 2) {
+            t.changeAnimation('dying')
+          }
+        }
+      }
+      return
+    }
     // 植物类别为向日葵和坚果墙时，不需判定
     if (self.section === 'sunflower' || self.section === 'wallnut') return false
     // 循环僵尸对象数组
@@ -662,6 +692,9 @@ class Zombie extends Role{
       state_DIE: 6,                                        // 死亡状态
       state_DIGEST: 7,                                     // 消化死亡状态
       speed: 3,                                            // 移动速度
+      baseSpeed: 2.3 + Math.random() * 1.3,                // tốc độ riêng từng con
+      counted: false,                                      // đã tính vào modeKills chưa
+      hurtUntil: 0,
       head_x: 0,                                           // 头部动画 x 轴坐标
       head_y: 0,                                           // 头部动画 y 轴坐标
     }
@@ -727,7 +760,8 @@ class Zombie extends Role{
     let self = this,
         stateName = self.switchState()
     // 更新能否移动状态值
-    self.canMove ? self.speed = 3 : self.speed = 0
+    self.canMove ? self.speed = self.baseSpeed : self.speed = 0
+    if (self.isHurt && Date.now() > self.hurtUntil) self.isHurt = false
     // 更新僵尸列坐标值
     self.col = Math.floor((self.x - window._main.zombies_info.x) / 80 + 1)
     if (stateName !== 'dying' && stateName !== 'die') { // 普通动画（站立，移动，攻击）
